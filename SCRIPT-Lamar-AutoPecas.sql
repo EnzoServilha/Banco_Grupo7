@@ -157,6 +157,8 @@ marca VARCHAR(50),
 ano INT,
 descricao TEXT,
 localizacao VARCHAR(100),
+ncm VARCHAR(20),
+inscricao_nacional VARCHAR(20),
 data_cadastro DATETIME,
 ativo BOOLEAN NOT NULL DEFAULT TRUE,
 desativado_por BIGINT,
@@ -248,15 +250,16 @@ CONSTRAINT fk_inm_item FOREIGN KEY (item_id) REFERENCES item (id)
 
 -- =====================================================================
 -- DADOS DE TESTE / DEMONSTRACAO
--- Substitui TODO o bloco antigo (a partir de "-- DADOS DE TESTE / DEMONSTRACAO"
--- até o fim do script). Os dados obrigatórios (permissao, tipo, status) continuam
--- como estão no topo do script. Rode em um banco recém-criado.
+-- Os dados obrigatórios (permissao, tipo, status) estão no topo do script.
+-- Rode em um banco recém-criado.
 --
 -- Gráfico: Jan a Out/2026 (ENTRADA/SAIDA concluídas, agrupadas por data_entrega)
 -- Período 10 (aberto, "último"): 1 entrada, 1 saída e 1 cotação por status válido
+--
+-- CPF/CNPJ de clientes e fornecedores: números fictícios com dígitos
+-- verificadores válidos. Itens: ncm com 8 dígitos e inscricao_nacional
+-- (GTIN/EAN-13) com dígito verificador válido, ambos só números.
 -- =====================================================================
-
-use lamar;
 
 -- ---------------------------------------------------------------------
 -- USUARIOS (todos com a mesma senha do admin)
@@ -289,44 +292,53 @@ INSERT INTO periodo (id, data_criacao, anotacao, qtd_pecas, fechado, data_fecham
 (10, '2026-10-01 08:00:00', 'Período atual - Outubro',                                   0, FALSE, NULL);
 
 -- ---------------------------------------------------------------------
--- ENDEREÇOS (1 a 7 clientes/fornecedores antigos e novos)
+-- ENDEREÇOS (1-10 clientes, 11-17 fornecedores)
 -- ---------------------------------------------------------------------
 INSERT INTO endereco (id, cep, logradouro, numero, complemento, bairro, cidade, uf, ativo) VALUES
-(1,  '01001-000', 'Praça da Sé',             '100',  NULL,        'Centro',            'São Paulo',        'SP', TRUE),
-(2,  '80010-000', 'Rua XV de Novembro',      '500',  NULL,        'Centro',            'Curitiba',         'PR', TRUE),
-(3,  '13010-110', 'Rua Barão de Jaguara',    '1200', NULL,        'Centro',            'Campinas',         'SP', TRUE),
-(4,  '30130-010', 'Avenida Afonso Pena',     '1500', 'Sala 12',   'Centro',            'Belo Horizonte',   'MG', TRUE),
-(5,  '20040-020', 'Avenida Rio Branco',      '156',  NULL,        'Centro',            'Rio de Janeiro',   'RJ', TRUE),
-(6,  '90010-150', 'Rua dos Andradas',        '1234', NULL,        'Centro Histórico',  'Porto Alegre',     'RS', TRUE),
-(7,  '89201-000', 'Rua do Príncipe',         '800',  NULL,        'Centro',            'Joinville',        'SC', TRUE),
-(8,  '74003-010', 'Avenida Goiás',           '600',  'Galpão 2',  'Setor Central',     'Goiânia',          'GO', TRUE),
-(9,  '07011-000', 'Avenida Salgado Filho',   '900',  NULL,        'Centro',            'Guarulhos',        'SP', TRUE),
-(10, '40020-000', 'Avenida Estados Unidos',  '50',   NULL,        'Comércio',          'Salvador',         'BA', TRUE),
-(11, '18035-000', 'Rua Padre Luiz',          '300',  NULL,        'Centro',            'Sorocaba',         'SP', TRUE),
-(12, '14015-000', 'Avenida Presidente Vargas','700', 'Bloco B',   'Jardim Sumaré',     'Ribeirão Preto',   'SP', TRUE);
+(1, '01516-000', 'Avenida do Estado', '5120', NULL, 'Cambuci', 'São Paulo', 'SP', TRUE),
+(2, '13013-000', 'Avenida Francisco Glicério', '1850', NULL, 'Centro', 'Campinas', 'SP', TRUE),
+(3, '30170-130', 'Avenida do Contorno', '4520', 'Loja 3', 'Funcionários', 'Belo Horizonte', 'MG', TRUE),
+(4, '21012-350', 'Avenida Brasil', '9800', NULL, 'Penha Circular', 'Rio de Janeiro', 'RJ', TRUE),
+(5, '90040-130', 'Avenida Farrapos', '1520', NULL, 'Floresta', 'Porto Alegre', 'RS', TRUE),
+(6, '89218-000', 'Rua Dr. João Colin', '1200', NULL, 'Costa e Silva', 'Joinville', 'SC', TRUE),
+(7, '11060-001', 'Avenida Ana Costa', '210', NULL, 'Gonzaga', 'Santos', 'SP', TRUE),
+(8, '12230-000', 'Rua das Acácias', '87', NULL, 'Jardim Satélite', 'São José dos Campos', 'SP', TRUE),
+(9, '86010-000', 'Avenida Higienópolis', '900', NULL, 'Centro', 'Londrina', 'PR', TRUE),
+(10, '41720-200', 'Avenida Luís Viana Filho', '2200', 'Galpão 4', 'Paralela', 'Salvador', 'BA', TRUE),
+(11, '02030-000', 'Avenida Cruzeiro do Sul', '2500', NULL, 'Canindé', 'São Paulo', 'SP', TRUE),
+(12, '20040-901', 'Avenida Rio Branco', '156', 'Sala 1204', 'Centro', 'Rio de Janeiro', 'RJ', TRUE),
+(13, '74435-070', 'Avenida Anhanguera', '7250', 'Galpão 2', 'Setor Aeroviário', 'Goiânia', 'GO', TRUE),
+(14, '07011-000', 'Avenida Salgado Filho', '900', NULL, 'Centro', 'Guarulhos', 'SP', TRUE),
+(15, '41820-020', 'Avenida Tancredo Neves', '1632', 'Torre Sul, sala 710', 'Caminho das Árvores', 'Salvador', 'BA', TRUE),
+(16, '18075-110', 'Avenida Itavuvu', '3500', NULL, 'Jardim Vera Cruz', 'Sorocaba', 'SP', TRUE),
+(17, '14015-000', 'Avenida Presidente Vargas', '700', 'Bloco B', 'Jardim Sumaré', 'Ribeirão Preto', 'SP', TRUE);
 
 -- ---------------------------------------------------------------------
--- CLIENTES
+-- CLIENTES (o 10 está inativo, para testar soft delete)
 -- ---------------------------------------------------------------------
-INSERT INTO cliente (id, nome_empresa, nome_contato, cpf_cnpj, telefone, email, observacoes, data_cadastro, endereco_id, ativo) VALUES
-(1, 'Oficina do Jhow',          'Jhow Silva',       '12.345.678/0001-99', '(11) 9999-8888', 'contato@jhow.com',          NULL,                              '2025-12-20 10:00:00', 1, TRUE),
-(2, 'Auto Center Silva',        'Roberto Silva',    '23.456.789/0001-10', '(19) 3232-1010', 'compras@autocentersilva.com','Paga sempre à vista',             '2026-01-08 09:00:00', 3, TRUE),
-(3, 'Mecânica Mineira',         'Fernanda Alves',   '34.567.890/0001-21', '(31) 3333-2020', 'fernanda@mecanicamineira.com','Prefere entrega em horário comercial', '2026-01-15 14:30:00', 4, TRUE),
-(4, 'Frota Rápida Transportes', 'Paulo Ribeiro',    '45.678.901/0001-32', '(21) 2525-3030', 'frota@frotarapida.com',     'Compra em grandes volumes',       '2026-02-03 11:00:00', 5, TRUE),
-(5, 'Oficina Gaúcha',           'Tiago Becker',     '56.789.012/0001-43', '(51) 3030-4040', 'tiago@oficinagaucha.com',   NULL,                              '2026-02-20 16:00:00', 6, TRUE),
-(6, 'Retífica Joinville',       'Marta Schmidt',    '67.890.123/0001-54', '(47) 3434-5050', 'marta@retificajoinville.com','Cliente desde 2026',              '2026-03-05 10:30:00', 7, TRUE);
+INSERT INTO cliente (id, nome_empresa, nome_contato, cpf_cnpj, telefone, email, observacoes, data_cadastro, endereco_id, ativo, desativado_por) VALUES
+(1, 'Oficina do Jhow', 'Jhonatan Silva', '18.452.736/0001-66', '(11) 98877-6655', 'contato@oficinadojhow.com.br', 'Oficina de pequeno porte; compra principalmente suspensão e freios', '2025-12-20 10:00:00', 1, TRUE, NULL),
+(2, 'Auto Center Silva', 'Roberto Silva', '27.391.845/0001-01', '(19) 3232-1010', 'compras@autocentersilva.com.br', 'Paga sempre à vista e exige nota fiscal', '2026-01-08 09:00:00', 2, TRUE, NULL),
+(3, 'Mecânica Mineira', 'Fernanda Alves', '33.618.920/0001-27', '(31) 3333-2020', 'fernanda@mecanicamineira.com.br', 'Prefere entrega em horário comercial', '2026-01-15 14:30:00', 3, TRUE, NULL),
+(4, 'Frota Rápida Transportes', 'Paulo Ribeiro', '41.205.583/0001-74', '(21) 2525-3030', 'compras@frotarapida.com.br', 'Frota de 35 caminhões; compra em grandes volumes com prazo de 28 dias', '2026-02-03 11:00:00', 4, TRUE, NULL),
+(5, 'Oficina Gaúcha', 'Tiago Becker', '52.937.104/0001-20', '(51) 3030-4040', 'tiago@oficinagaucha.com.br', NULL, '2026-02-20 16:00:00', 5, TRUE, NULL),
+(6, 'Retífica Joinville', 'Marta Schmidt', '60.481.729/0001-59', '(47) 3434-5050', 'marta@retificajoinville.com.br', 'Retífica de motores; cliente desde 2026', '2026-03-05 10:30:00', 6, TRUE, NULL),
+(7, 'Auto Elétrica Santos', 'Ricardo Nogueira', '71.846.205/0001-30', '(13) 3222-7788', 'ricardo@autoeletricasantos.com.br', 'Compra velas, baterias e lâmpadas', '2026-03-18 09:30:00', 7, TRUE, NULL),
+(8, 'Carlos Ferreira - Mecânico Autônomo', 'Carlos Eduardo Ferreira', '385.927.146-64', '(12) 99123-4567', 'carlos.ferreira.mec@gmail.com', 'Pessoa física; atende em domicílio', '2026-03-27 15:20:00', 8, TRUE, NULL),
+(9, 'Estrela do Sul Mecânica e Posto', 'Ana Paula Rocha', '83.617.452/0001-44', '(43) 3344-9090', 'financeiro@estreladosulauto.com.br', 'Pagamento em boleto com prazo de 15 dias', '2026-04-02 11:10:00', 9, TRUE, NULL),
+(10, 'Via Norte Locadora de Veículos', 'Marcelo Dias', '94.275.831/0001-10', '(71) 3500-1200', 'frota@vianorte.com.br', 'Cliente inativado: contrato de manutenção encerrado', '2026-02-12 10:00:00', 10, FALSE, 1);
 
 -- ---------------------------------------------------------------------
 -- FORNECEDORES
 -- ---------------------------------------------------------------------
 INSERT INTO fornecedor (id, razao_social, cnpj, nome_contato, nome_empresa, telefone, email, observacoes, data_cadastro, endereco_id, ativo) VALUES
-(1, 'Distribuidora de Pecas Brasil LTDA',  '12.345.678/0001-90', 'Marcos Oliveira', 'Pecas & Cia',      '(11) 4002-8922', 'contato@pecascia.com',       'Fornecedor principal de amortecedores',     '2025-12-18 10:00:00', 1,  TRUE),
-(2, 'Importadora Global S.A.',             '98.765.432/0001-11', 'Ana Costa',       'Global Imports',   '(21) 3344-5566', 'vendas@global.com',          'Importado de pecas asiaticas',              '2025-12-18 10:30:00', 2,  TRUE),
-(3, 'Auto Peças Goiás Distribuidora LTDA', '78.901.234/0001-65', 'Juliana Rocha',   'Goiás Auto Parts', '(62) 3344-7788', 'vendas@goiasautoparts.com',  'Especializada em freios e embreagens',      '2026-01-10 09:00:00', 8,  TRUE),
-(4, 'Paulista Filtros e Lubrificantes LTDA','89.012.345/0001-76','Carlos Menezes',  'Paulista Filtros', '(11) 2468-1357', 'comercial@paulistafiltros.com','Filtros de óleo, ar e combustível',        '2026-01-12 15:00:00', 9,  TRUE),
-(5, 'Nordeste Auto Distribuidora LTDA',    '90.123.456/0001-87', 'Patrícia Gomes',  'Nordeste Auto',    '(71) 3355-9900', 'patricia@nordesteauto.com',  'Baterias e correias, entrega em até 7 dias', '2026-01-20 11:30:00', 10, TRUE),
-(6, 'Interior Peças e Componentes LTDA',   '01.234.567/0001-98', 'Eduardo Martins', 'Interior Peças',   '(15) 3232-4545', 'eduardo@interiorpecas.com',  'Suspensão e transmissão',                   '2026-02-02 10:15:00', 11, TRUE),
-(7, 'Ribeirão Eletro Automotiva LTDA',     '11.222.333/0001-44', 'Renata Faria',    'Ribeirão Eletro',  '(16) 3636-7878', 'renata@ribeiraoeletro.com',  'Peças elétricas e iluminação',              '2026-02-15 14:00:00', 12, TRUE);
+(1, 'Distribuidora de Peças Brasil LTDA', '09.318.476/0001-40', 'Marcos Oliveira', 'Peças & Cia', '(11) 4002-8922', 'vendas@pecasecia.com.br', 'Fornecedor principal de amortecedores e suspensão; prazo médio de entrega de 5 dias', '2025-12-18 10:00:00', 11, TRUE),
+(2, 'Importadora Global S.A.', '14.762.805/0001-87', 'Ana Costa', 'Global Imports', '(21) 3344-5566', 'vendas@globalimports.com.br', 'Peças importadas da Ásia; pedido mínimo de R$ 5.000,00', '2025-12-18 10:30:00', 12, TRUE),
+(3, 'Auto Peças Goiás Distribuidora LTDA', '22.850.174/0001-86', 'Juliana Rocha', 'Goiás Auto Parts', '(62) 3344-7788', 'vendas@goiasautoparts.com.br', 'Especializada em freios e embreagens', '2026-01-10 09:00:00', 13, TRUE),
+(4, 'Paulista Filtros e Lubrificantes LTDA', '31.906.285/0001-58', 'Carlos Menezes', 'Paulista Filtros', '(11) 2468-1357', 'comercial@paulistafiltros.com.br', 'Filtros de óleo, ar e combustível', '2026-01-12 15:00:00', 14, TRUE),
+(5, 'Nordeste Auto Distribuidora LTDA', '45.173.962/0001-80', 'Patrícia Gomes', 'Nordeste Auto', '(71) 3355-9900', 'patricia@nordesteauto.com.br', 'Baterias e correias; entrega em até 7 dias', '2026-01-20 11:30:00', 15, TRUE),
+(6, 'Interior Peças e Componentes LTDA', '56.280.417/0001-00', 'Eduardo Martins', 'Interior Peças', '(15) 3232-4545', 'eduardo@interiorpecas.com.br', 'Suspensão e transmissão', '2026-02-02 10:15:00', 16, TRUE),
+(7, 'Ribeirão Eletro Automotiva LTDA', '68.394.051/0001-89', 'Renata Faria', 'Ribeirão Eletro', '(16) 3636-7878', 'renata@ribeiraoeletro.com.br', 'Peças elétricas e iluminação', '2026-02-15 14:00:00', 17, TRUE);
 
 -- ---------------------------------------------------------------------
 -- CATEGORIAS E MARCAS
@@ -373,23 +385,34 @@ INSERT INTO fornecedor_marca (fornecedor_id, marca_id) VALUES
 (7,4),(7,5);
 
 -- ---------------------------------------------------------------------
--- ITENS (peças)
+-- ITENS (peças) com NCM e inscrição nacional (GTIN)
+-- Itens 16 e 22 sem código de barras (NULL) de propósito
 -- ---------------------------------------------------------------------
-INSERT INTO item (id, codigo_interno, marca, ano, descricao, localizacao, data_cadastro, ativo) VALUES
-(1,  'AMOR-001', 'Cofap',  2022, 'Amortecedor Dianteiro Direito',        'Prateleira A1', '2025-12-20 09:00:00', TRUE),
-(2,  'AMOR-002', 'Monroe', 2022, 'Amortecedor Dianteiro Esquerdo',       'Prateleira A1', '2025-12-20 09:05:00', TRUE),
-(3,  'FILT-099', 'Fram',   2023, 'Filtro de Óleo - Modelo X',            'Corredor B',    '2025-12-20 09:10:00', TRUE),
-(4,  'PAST-001', 'Cobreq', 2023, 'Pastilha de Freio Dianteira',          'Prateleira C2', '2025-12-22 10:00:00', TRUE),
-(5,  'PAST-002', 'TRW',    2022, 'Pastilha de Freio Traseira',           'Prateleira C2', '2025-12-22 10:05:00', TRUE),
-(6,  'DISC-001', 'TRW',    2023, 'Disco de Freio Ventilado Dianteiro',   'Prateleira C3', '2025-12-22 10:10:00', TRUE),
-(7,  'VELA-001', 'NGK',    2024, 'Vela de Ignição Iridium',              'Gaveta D1',     '2025-12-23 08:30:00', TRUE),
-(8,  'BAT-001',  'Bosch',  2023, 'Bateria 60Ah',                         'Depósito E1',   '2025-12-23 08:40:00', TRUE),
-(9,  'CORR-001', 'Gates',  2022, 'Kit Correia Dentada',                  'Prateleira F2', '2025-12-23 08:50:00', TRUE),
-(10, 'FILT-100', 'Mahle',  2023, 'Filtro de Ar do Motor',                'Corredor B',    '2025-12-26 11:00:00', TRUE),
-(11, 'EMBR-001', 'Sachs',  2022, 'Kit de Embreagem',                     'Depósito E2',   '2025-12-26 11:10:00', TRUE),
-(12, 'PIVO-001', 'Nakata', 2023, 'Pivô de Suspensão',                    'Prateleira A3', '2025-12-26 11:20:00', TRUE),
-(13, 'FILT-101', 'Fram',   2024, 'Filtro de Combustível',                'Corredor B',    '2026-01-05 09:00:00', TRUE),
-(14, 'LAMP-001', 'Bosch',  2024, 'Lâmpada de Farol H7',                  'Gaveta D3',     '2026-01-05 09:10:00', TRUE);
+INSERT INTO item (id, codigo_interno, marca, ano, descricao, localizacao, ncm, inscricao_nacional, data_cadastro, ativo) VALUES
+(1, 'AMOR-001', 'Cofap', 2022, 'Amortecedor Dianteiro Direito Pressurizado - Gol G5/G6 2009-2016', 'Prateleira A1', '87088000', '7899105000113', '2025-12-20 09:00:00', TRUE),
+(2, 'AMOR-002', 'Monroe', 2022, 'Amortecedor Dianteiro Esquerdo Pressurizado - Gol G5/G6 2009-2016', 'Prateleira A1', '87088000', '7899172000221', '2025-12-20 09:05:00', TRUE),
+(3, 'FILT-099', 'Fram', 2023, 'Filtro de Óleo do Motor - Onix/Prisma 1.0 e 1.4 2013-2019', 'Corredor B', '84212300', '7896043100332', '2025-12-20 09:10:00', TRUE),
+(4, 'PAST-001', 'Cobreq', 2023, 'Jogo de Pastilhas de Freio Dianteiras - Corolla 2015-2019', 'Prateleira C2', '87083090', '7898133500442', '2025-12-22 10:00:00', TRUE),
+(5, 'PAST-002', 'TRW', 2022, 'Jogo de Pastilhas de Freio Traseiras - Corolla 2015-2019', 'Prateleira C2', '87083090', '7892409600553', '2025-12-22 10:05:00', TRUE),
+(6, 'DISC-001', 'TRW', 2023, 'Par de Discos de Freio Ventilados Dianteiros 256mm - Onix 2013-2019', 'Prateleira C3', '87083090', '7892409600669', '2025-12-22 10:10:00', TRUE),
+(7, 'VELA-001', 'NGK', 2024, 'Vela de Ignição Iridium - Civic/HR-V 1.8 Flex', 'Gaveta D1', '85111000', '7895587200775', '2025-12-23 08:30:00', TRUE),
+(8, 'BAT-001', 'Bosch', 2023, 'Bateria 60Ah 12V Selada Livre de Manutenção', 'Depósito E1', '85071000', '7893321000889', '2025-12-23 08:40:00', TRUE),
+(9, 'CORR-001', 'Gates', 2022, 'Kit Correia Dentada com Tensor - Palio/Uno 1.0 8V Fire', 'Prateleira F2', '40103500', '7896284900999', '2025-12-23 08:50:00', TRUE),
+(10, 'FILT-100', 'Mahle', 2023, 'Filtro de Ar do Motor - Gol/Voyage/Saveiro 1.0 e 1.6 2009-2016', 'Corredor B', '84213100', '7894612701102', '2025-12-26 11:00:00', TRUE),
+(11, 'EMBR-001', 'Sachs', 2022, 'Kit de Embreagem (platô, disco e rolamento) - Strada/Palio 1.4 Fire', 'Depósito E2', '87089300', '7897058401216', '2025-12-26 11:10:00', TRUE),
+(12, 'PIVO-001', 'Nakata', 2023, 'Pivô de Suspensão Inferior - Gol/Parati/Saveiro G3 e G4', 'Prateleira A3', '87088000', '7891946301329', '2025-12-26 11:20:00', TRUE),
+(13, 'FILT-101', 'Fram', 2024, 'Filtro de Combustível Linha Flex - Ka/Fiesta 1.0 e 1.6', 'Corredor B', '84212300', '7896043101438', '2026-01-05 09:00:00', TRUE),
+(14, 'LAMP-001', 'Bosch', 2024, 'Lâmpada Halógena H7 12V 55W para Farol', 'Gaveta D3', '85392110', '7893321001541', '2026-01-05 09:10:00', TRUE),
+(15, 'TERM-001', 'Nakata', 2023, 'Terminal de Direção Axial - Onix/Prisma 2013-2019', 'Prateleira A4', '87089490', '7891946301657', '2026-01-14 09:20:00', TRUE),
+(16, 'BIEL-001', 'Nakata', 2022, 'Bieleta da Barra Estabilizadora Dianteira - HB20 2013-2019', 'Prateleira A4', '87088000', NULL, '2026-01-14 09:30:00', TRUE),
+(17, 'BOMB-001', 'Mahle', 2023, 'Bomba de Água do Motor - Gol/Fox 1.0 e 1.6 8V', 'Prateleira F1', '84133010', '7894612701874', '2026-01-21 10:10:00', TRUE),
+(18, 'RADI-001', 'Mahle', 2022, 'Radiador de Arrefecimento com Ar Condicionado - Corolla 1.8', 'Depósito E3', '87089100', '7894612701980', '2026-01-21 10:25:00', TRUE),
+(19, 'CILM-001', 'TRW', 2023, 'Cilindro Mestre de Freio - Palio/Siena 1.0 e 1.4', 'Prateleira C4', '87083090', '7892409602090', '2026-02-04 14:00:00', TRUE),
+(20, 'PALH-001', 'Bosch', 2024, 'Palheta Limpador de Para-brisa Aerofit 21 polegadas', 'Gaveta D4', '85124000', '7893321002203', '2026-02-04 14:15:00', TRUE),
+(21, 'VELA-002', 'NGK', 2023, 'Vela de Ignição Convencional - Gol/Uno/Palio 1.0 8V', 'Gaveta D1', '85111000', '7895587202311', '2026-02-18 09:40:00', TRUE),
+(22, 'COXI-001', 'Cofap', 2022, 'Coxim do Motor Dianteiro Lado Direito - Gol G5 1.0/1.6', 'Prateleira A5', '40169990', NULL, '2026-02-18 09:55:00', TRUE),
+(23, 'JUNT-001', 'Mahle', 2023, 'Jogo de Juntas do Motor Completo - Palio/Siena 1.0 8V Fire', 'Gaveta D5', '84841000', '7894612702536', '2026-03-10 11:00:00', TRUE),
+(24, 'BAT-002', 'Bosch', 2024, 'Bateria 70Ah 12V Selada Livre de Manutenção', 'Depósito E1', '85071000', '7893321002647', '2026-03-10 11:20:00', TRUE);
 
 INSERT INTO item_similar (fk_item, fk_item_similar) VALUES
 (1, 2), (2, 1),
