@@ -267,7 +267,8 @@ PRIMARY KEY (id)
 -- Os dados obrigatórios (permissao, tipo, status) estão no topo do script.
 -- Rode em um banco recém-criado.
 --
--- Movimentações de dezembro/2025 a dezembro/2026, com corte em 08/12/2026.
+-- Historico adicional de janeiro/2020 a outubro/2026, com dados simulados.
+-- Movimentações originais até dezembro/2026, com corte em 08/12/2026.
 -- O último período fica aberto e contém exemplos de todos os estados operacionais.
 --
 -- CPF/CNPJ de clientes e fornecedores: números fictícios com dígitos
@@ -639,6 +640,150 @@ INSERT INTO itens_na_movimentacao (movimentacao_estoque_id, item_id, qtd, preco_
 (72, 3, 12, 33.00), (72, 20, 8, 56.00),
 (73, 2, 22, 155.00);
 
+-- Historico simulado para demonstracao, sem rotulos nos campos exibidos.
+-- Os registros anteriores ao cadastro sao historicos migrados, vinculados
+-- ao administrador atual; nao representam acessos desses usuarios no passado.
+-- Desloca os periodos originais em 71 meses, preservando suas referencias.
+SET @historico_fk_checks = @@FOREIGN_KEY_CHECKS;
+SET FOREIGN_KEY_CHECKS = 0;
+UPDATE periodo SET id = id + 71 ORDER BY id DESC;
+UPDATE movimentacao_estoque SET periodo_id = periodo_id + 71;
+SET FOREIGN_KEY_CHECKS = @historico_fk_checks;
+
+CREATE TEMPORARY TABLE historico_meses (
+    indice INT PRIMARY KEY,
+    inicio DATE NOT NULL,
+    demanda DECIMAL(10,4) NOT NULL,
+    inflacao DECIMAL(10,4) NOT NULL
+);
+INSERT INTO historico_meses
+WITH RECURSIVE meses AS (
+    SELECT 0 AS indice, DATE('2020-01-01') AS inicio
+    UNION ALL
+    SELECT indice + 1, DATE_ADD(inicio, INTERVAL 1 MONTH)
+    FROM meses WHERE inicio < '2026-10-01'
+)
+SELECT indice, inicio,
+       (1 + indice * 0.004)
+       * CASE WHEN YEAR(inicio) = 2020 AND MONTH(inicio) BETWEEN 3 AND 6 THEN 0.48
+              WHEN YEAR(inicio) = 2020 THEN 0.78
+              WHEN YEAR(inicio) = 2021 THEN 0.92 ELSE 1.0 END
+       * CASE WHEN MONTH(inicio) IN (1,2) THEN 0.85
+              WHEN MONTH(inicio) IN (9,10,11) THEN 1.18
+              WHEN MONTH(inicio) = 12 THEN 1.10 ELSE 1.0 END
+       * (0.70 + MOD(indice * 7 + 3, 11) * 0.06),
+       POWER(1.055, indice / 12.0)
+FROM meses;
+
+INSERT INTO periodo (id, data_criacao, anotacao, qtd_pecas, fechado, data_fechamento)
+SELECT indice + 1, TIMESTAMP(inicio, '08:00:00'),
+       CONCAT('Fechamento historico ', DATE_FORMAT(inicio, '%Y-%m')),
+       0, TRUE, TIMESTAMP(LAST_DAY(inicio), '18:00:00')
+FROM historico_meses WHERE indice < 71 ORDER BY indice;
+
+CREATE TEMPORARY TABLE historico_catalogo (
+    item_id INT PRIMARY KEY,
+    codigo VARCHAR(50) NOT NULL,
+    marca VARCHAR(50) NOT NULL,
+    fornecedor_id INT NOT NULL,
+    descricao VARCHAR(150) NOT NULL,
+    ncm VARCHAR(20) NOT NULL,
+    custo DECIMAL(10,2) NOT NULL,
+    demanda_base INT NOT NULL
+);
+INSERT INTO historico_catalogo VALUES
+(25,'AMOR-025','Cofap',1,'Amortecedor dianteiro linha popular','87088000',110.00,14),
+(26,'LAMP-026','Bosch',2,'Lampada H7 linha popular','85392110',18.00,30),
+(27,'DISC-027','TRW',3,'Disco de freio ventilado linha leve','87083090',140.00,12),
+(28,'FILT-028','Fram',4,'Filtro de oleo linha popular','84212300',14.00,40),
+(29,'CORR-029','Gates',5,'Kit correia dentada linha leve','40103500',180.00,10),
+(30,'PIVO-030','Nakata',6,'Pivo de suspensao linha leve','87088000',34.00,22);
+
+INSERT INTO item
+(id, codigo_interno, marca, ano, descricao, localizacao, ncm, data_cadastro, ativo)
+SELECT item_id, codigo, marca, 2020, descricao,
+       CONCAT('Prateleira ', fornecedor_id), ncm, '2020-01-01 08:00:00', TRUE
+FROM historico_catalogo;
+INSERT INTO codigo_associado (id, codigo, fk_fornecedor, ativo)
+SELECT fornecedor_id + 6, CONCAT('FOR-', fornecedor_id, '-', codigo), fornecedor_id, TRUE
+FROM historico_catalogo;
+INSERT INTO item_codigo_associado (fk_item, fk_codigo_associado)
+SELECT item_id, fornecedor_id + 6 FROM historico_catalogo;
+
+CREATE TEMPORARY TABLE historico_operacoes (
+    id INT PRIMARY KEY,
+    indice INT NOT NULL,
+    item_id INT NOT NULL,
+    fornecedor_id INT NOT NULL,
+    etapa INT NOT NULL,
+    quantidade INT NOT NULL,
+    data_movimentacao DATETIME NOT NULL
+);
+INSERT INTO historico_operacoes
+SELECT 1000 + m.indice * 24 + (c.fornecedor_id - 1) * 4 + e.etapa,
+       m.indice, c.item_id, c.fornecedor_id, e.etapa,
+       GREATEST(1, ROUND(c.demanda_base * m.demanda
+           * (1 + MOD(m.indice + c.item_id, 5) * 0.05))),
+       TIMESTAMP(DATE_ADD(m.inicio, INTERVAL
+           CASE e.etapa WHEN 0 THEN 1 WHEN 1 THEN 6 WHEN 2 THEN 8 ELSE 20 END DAY),
+           '09:00:00')
+FROM historico_meses m CROSS JOIN historico_catalogo c
+CROSS JOIN (SELECT 0 AS etapa UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3) e;
+
+INSERT INTO movimentacao_estoque
+(id, fk_usuario, total_gasto_impostos, preco_frete, data_movimentacao,
+ data_entrega_prevista, data_entrega, observacoes, tipo_id, status_id,
+ cliente_id, fornecedor_id, movimentacao_original, numero_nota_fiscal, periodo_id)
+SELECT o.id,
+       CASE WHEN o.data_movimentacao < '2026-01-02 08:30:00' THEN 1 ELSE 2 END,
+       CASE WHEN o.etapa IN (0,2) THEN 0.00 END,
+       CASE o.etapa WHEN 0 THEN ROUND(45 * m.inflacao, 2) WHEN 2 THEN 15.00 END,
+       o.data_movimentacao,
+       CASE WHEN o.etapa IN (0,2) THEN DATE_ADD(DATE(o.data_movimentacao), INTERVAL 3 DAY) END,
+       CASE WHEN o.etapa IN (0,2) THEN DATE_ADD(DATE(o.data_movimentacao), INTERVAL
+           CASE WHEN MOD(o.indice + o.fornecedor_id, 9) = 0 THEN 5 ELSE 3 END DAY) END,
+       CASE o.etapa WHEN 0 THEN 'Reposicao mensal de estoque'
+            WHEN 1 THEN 'Cotacao de manutencao preventiva'
+            WHEN 2 THEN 'Venda dos itens aprovados na cotacao'
+            ELSE 'Cotacao cancelada pelo cliente' END,
+       CASE o.etapa WHEN 0 THEN 1 WHEN 2 THEN 2 ELSE 4 END,
+       CASE WHEN o.etapa = 3 THEN 4
+            WHEN o.etapa = 1 THEN IF(MOD(o.indice + o.fornecedor_id, 3) = 0, 3, 6)
+            WHEN MOD(o.indice + o.fornecedor_id, 9) = 0 THEN 5 ELSE 2 END,
+       CASE WHEN o.etapa <> 0 THEN 1 + MOD(o.indice + o.fornecedor_id, 9) END,
+       CASE WHEN o.etapa = 0 THEN o.fornecedor_id END,
+       CASE WHEN o.etapa = 2 THEN o.id - 1 END,
+       CASE WHEN o.etapa IN (0,2) THEN CONCAT('NF-H-', o.id) END,
+       o.indice + 1
+FROM historico_operacoes o JOIN historico_meses m ON m.indice = o.indice
+ORDER BY o.id;
+
+INSERT INTO itens_na_movimentacao (movimentacao_estoque_id, item_id, qtd, preco_unitario)
+SELECT o.id, o.item_id,
+       o.quantidade
+       + CASE WHEN o.etapa = 0 AND o.indice = 0 THEN c.demanda_base * 2
+              WHEN o.etapa = 1 AND MOD(o.indice + o.fornecedor_id, 3) = 0
+                   THEN GREATEST(1, ROUND(o.quantidade * 0.20)) ELSE 0 END,
+       ROUND(c.custo * m.inflacao * CASE WHEN o.etapa = 0 THEN 1.0 ELSE 1.45 END, 2)
+FROM historico_operacoes o
+JOIN historico_catalogo c ON c.item_id = o.item_id
+JOIN historico_meses m ON m.indice = o.indice
+ORDER BY o.id;
+
+UPDATE movimentacao_estoque mov
+JOIN (
+    SELECT movimentacao_estoque_id, SUM(qtd * preco_unitario) AS total
+    FROM itens_na_movimentacao WHERE movimentacao_estoque_id >= 1000
+    GROUP BY movimentacao_estoque_id
+) totais ON totais.movimentacao_estoque_id = mov.id
+SET mov.total_gasto_impostos = ROUND(totais.total
+    * CASE WHEN mov.tipo_id = 1 THEN 0.12 ELSE 0.08 END, 2)
+WHERE mov.id >= 1000 AND mov.tipo_id IN (1,2);
+
+DROP TEMPORARY TABLE historico_operacoes;
+DROP TEMPORARY TABLE historico_catalogo;
+DROP TEMPORARY TABLE historico_meses;
+
 -- Espelha o fechamento do backend: o saldo positivo de cada peça abre o
 -- período seguinte como AJUSTE concluído, sem valor, frete ou nota fiscal.
 INSERT INTO movimentacao_estoque
@@ -673,12 +818,12 @@ INSERT INTO solicitacao_etiqueta
 (id, item_id, status, mensagem_erro, tentativas, criada_em, atualizada_em, finalizada_em)
 SELECT CONCAT('ede00000-0000-4000-8000-', LPAD(mov.periodo_id, 12, '0')),
        MIN(linha.item_id),
-       CASE mov.periodo_id WHEN 9 THEN 'ERRO' WHEN 13 THEN 'PROCESSANDO' ELSE 'CONCLUIDA' END,
-       CASE WHEN mov.periodo_id = 9 THEN 'Falha temporária ao enviar o e-mail de demonstração.' END,
-       CASE WHEN mov.periodo_id IN (9, 12) THEN 2 ELSE 1 END,
+       CASE mov.periodo_id WHEN 80 THEN 'ERRO' WHEN 84 THEN 'PROCESSANDO' ELSE 'CONCLUIDA' END,
+       CASE WHEN mov.periodo_id = 80 THEN 'Falha temporária ao enviar o e-mail de demonstração.' END,
+       CASE WHEN mov.periodo_id IN (80, 83) THEN 2 ELSE 1 END,
        TIMESTAMP(mov.data_entrega, '14:00:00'),
        TIMESTAMP(mov.data_entrega, '14:00:30'),
-       CASE WHEN mov.periodo_id <> 13 THEN TIMESTAMP(mov.data_entrega, '14:00:30') END
+       CASE WHEN mov.periodo_id <> 84 THEN TIMESTAMP(mov.data_entrega, '14:00:30') END
 FROM movimentacao_estoque mov
 JOIN itens_na_movimentacao linha ON linha.movimentacao_estoque_id = mov.id
 WHERE mov.id IN (40, 43, 45, 46, 47, 14, 48, 49, 51, 26, 33, 57, 71)
